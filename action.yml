@@ -1,0 +1,64 @@
+name: 'Havelen LaunchGuard RLS & Secret Scan'
+description: 'Pre-launch static security scan for Supabase RLS migrations, frontend .from() correlation, and leaked client secrets (21 rules LG001-LG021, SARIF 2.1.0).'
+author: 'Havelen'
+branding:
+  icon: 'shield'
+  color: 'orange'
+inputs:
+  directory:
+    description: 'Workspace directory to scan'
+    required: false
+    default: '.'
+  fail-on:
+    description: 'Minimum severity to fail CI (critical, high, medium, low)'
+    required: false
+    default: 'high'
+  sarif-file:
+    description: 'Optional output path for SARIF 2.1.0 report'
+    required: false
+    default: 'launchguard.sarif'
+  baseline:
+    description: 'Optional baseline JSON file path for incremental adoption'
+    required: false
+    default: ''
+  version:
+    description: 'Version of @havelen/launchguard to run'
+    required: false
+    default: '1.2.0'
+outputs:
+  sarif-file:
+    description: 'Generated SARIF 2.1.0 file path'
+    value: ${{ steps.scan.outputs.sarif-file }}
+  exit-code:
+    description: 'Exit code of LaunchGuard scan'
+    value: ${{ steps.scan.outputs.exit-code }}
+runs:
+  using: 'composite'
+  steps:
+    - name: Run Havelen LaunchGuard
+      id: scan
+      shell: bash
+      env:
+        LG_DIR: ${{ inputs.directory }}
+        LG_FAIL_ON: ${{ inputs.fail-on }}
+        LG_SARIF: ${{ inputs.sarif-file }}
+        LG_BASELINE: ${{ inputs.baseline }}
+        LG_VERSION: ${{ inputs.version }}
+      run: |
+        set -uo pipefail
+        if [[ ! "$LG_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+          echo "Invalid version input: $LG_VERSION" >&2
+          exit 2
+        fi
+        ARGS=("scan" "$LG_DIR")
+        if [[ -n "$LG_BASELINE" ]]; then
+          ARGS+=("--baseline" "$LG_BASELINE")
+        fi
+        npx --yes "@havelen/launchguard@${LG_VERSION}" "${ARGS[@]}" --format sarif > "$LG_SARIF" || true
+        echo "sarif-file=$LG_SARIF" >> "$GITHUB_OUTPUT"
+        set +e
+        npx --yes "@havelen/launchguard@${LG_VERSION}" "${ARGS[@]}" --fail-on "$LG_FAIL_ON"
+        CODE=$?
+        set -e
+        echo "exit-code=$CODE" >> "$GITHUB_OUTPUT"
+        exit "$CODE"
