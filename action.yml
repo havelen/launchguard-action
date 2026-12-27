@@ -1,5 +1,5 @@
 name: 'Havelen LaunchGuard RLS & Secret Scan'
-description: 'Pre-launch static security scan for Supabase RLS migrations, frontend .from() correlation, and leaked client secrets (21 rules LG001-LG021, SARIF 2.1.0).'
+description: 'Pre-launch security scan for Supabase RLS migrations, frontend .from() correlation, Zero-SQL Live Probe, and leaked client secrets (21 rules LG001-LG021, SARIF 2.1.0).'
 author: 'Havelen'
 branding:
   icon: 'shield'
@@ -24,7 +24,7 @@ inputs:
   version:
     description: 'Version of @havelen/launchguard to run'
     required: false
-    default: '1.2.0'
+    default: '1.3.0'
 outputs:
   sarif-file:
     description: 'Generated SARIF 2.1.0 file path'
@@ -54,8 +54,12 @@ runs:
         if [[ -n "$LG_BASELINE" ]]; then
           ARGS+=("--baseline" "$LG_BASELINE")
         fi
-        npx --yes "@havelen/launchguard@${LG_VERSION}" "${ARGS[@]}" --format sarif > "$LG_SARIF" || true
-        echo "sarif-file=$LG_SARIF" >> "$GITHUB_OUTPUT"
+        npx --yes "@havelen/launchguard@${LG_VERSION}" "${ARGS[@]}" --format sarif > "$LG_SARIF" || echo "::warning::SARIF generation exited non-zero"
+        {
+          echo "sarif-file<<LG_EOF"
+          echo "$LG_SARIF"
+          echo "LG_EOF"
+        } >> "$GITHUB_OUTPUT"
         set +e
         npx --yes "@havelen/launchguard@${LG_VERSION}" "${ARGS[@]}" --fail-on "$LG_FAIL_ON"
         CODE=$?
